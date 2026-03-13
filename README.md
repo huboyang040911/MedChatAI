@@ -168,10 +168,6 @@ VITE_API_BASE_URL=http://localhost:8000/api/v1
 
 启动后端服务后，访问 http://localhost:8000/docs 查看自动生成的 Swagger API 文档。
 
-## 主要功能截图
-
-（此处可添加应用截图）
-
 ## 开发计划
 
 - [x] 基础对话功能
