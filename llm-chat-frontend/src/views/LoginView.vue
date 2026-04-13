@@ -169,89 +169,229 @@ const goToRegister = () => {
 </script>
 
 <style scoped>
+/* ============================================
+   登录界面 - 医疗专业主题
+   设计系统: Accessible & Ethical
+   主色调: 医疗蓝 #0891B2 | 健康绿 #22C55E
+   ============================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap');
+
 .login-container {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, #f0fdfa 0%, #e0f2fe 50%, #f0f9ff 100%);
   padding: 20px;
+  font-family: 'Figtree', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+  position: relative;
+  overflow: hidden;
+}
+
+/* 背景装饰元素 */
+.login-container::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  right: -20%;
+  width: 80%;
+  height: 150%;
+  background: radial-gradient(ellipse, rgba(8, 145, 178, 0.08) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.login-container::after {
+  content: '';
+  position: absolute;
+  bottom: -30%;
+  left: -10%;
+  width: 60%;
+  height: 100%;
+  background: radial-gradient(ellipse, rgba(34, 197, 94, 0.06) 0%, transparent 70%);
+  pointer-events: none;
 }
 
 .login-box {
   width: 100%;
-  max-width: 400px;
-  background: white;
-  border-radius: 16px;
-  padding: 40px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  max-width: 420px;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  border-radius: 24px;
+  padding: 48px 40px;
+  box-shadow: 
+    0 20px 60px rgba(8, 145, 178, 0.15),
+    0 8px 24px rgba(8, 145, 178, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(8, 145, 178, 0.1);
+  position: relative;
+  z-index: 1;
+  animation: loginBoxSlideIn 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes loginBoxSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(30px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .login-header {
   text-align: center;
-  margin-bottom: 32px;
+  margin-bottom: 36px;
 }
 
 .logo {
-  margin-bottom: 16px;
+  margin-bottom: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  background: linear-gradient(135deg, #0891b2 0%, #06b6d4 100%);
+  border-radius: 20px;
+  box-shadow: 0 8px 24px rgba(8, 145, 178, 0.3);
+  animation: logoPulse 2s ease-in-out infinite;
+}
+
+@keyframes logoPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.02); }
+}
+
+.logo .el-icon {
+  color: white;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.1));
 }
 
 .title {
-  font-size: 28px;
-  font-weight: 600;
-  color: #303133;
-  margin: 0 0 8px 0;
+  font-size: 30px;
+  font-weight: 700;
+  background: linear-gradient(135deg, #0891b2 0%, #0e7490 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin: 0 0 10px 0;
+  letter-spacing: -0.5px;
 }
 
 .subtitle {
-  font-size: 14px;
-  color: #909399;
+  font-size: 15px;
+  color: #64748b;
   margin: 0;
+  font-weight: 400;
+  line-height: 1.5;
 }
 
 .login-form {
-  margin-top: 24px;
+  margin-top: 28px;
+}
+
+/* 输入框样式优化 */
+:deep(.login-form .el-input__wrapper) {
+  border-radius: 14px;
+  box-shadow: 0 2px 8px rgba(8, 145, 178, 0.06);
+  border: 1px solid rgba(8, 145, 178, 0.15);
+  padding: 4px 16px;
+  transition: all 0.25s ease;
+}
+
+:deep(.login-form .el-input__wrapper:hover) {
+  border-color: rgba(8, 145, 178, 0.3);
+  box-shadow: 0 4px 12px rgba(8, 145, 178, 0.1);
+}
+
+:deep(.login-form .el-input__wrapper.is-focus) {
+  border-color: #0891b2;
+  box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.1), 0 4px 16px rgba(8, 145, 178, 0.15);
+}
+
+:deep(.login-form .el-input__inner) {
+  height: 48px;
+  font-size: 15px;
+}
+
+:deep(.login-form .el-input__icon) {
+  color: #0891b2;
+  font-size: 18px;
 }
 
 .login-button {
   width: 100%;
-  margin-top: 8px;
+  margin-top: 12px;
+  height: 52px;
+  background: linear-gradient(135deg, #0891b2 0%, #06b6d4 100%);
+  border: none;
+  border-radius: 14px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  box-shadow: 0 4px 16px rgba(8, 145, 178, 0.3);
+  transition: all 0.25s ease;
+}
+
+.login-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(8, 145, 178, 0.4);
+  background: linear-gradient(135deg, #0e7490 0%, #0891b2 100%);
+}
+
+.login-button:active {
+  transform: translateY(0);
 }
 
 .login-footer-links {
-  margin-top: 24px;
+  margin-top: 28px;
   text-align: center;
 }
 
 .login-footer-links p {
   margin: 0;
   font-size: 14px;
-  color: #606266;
+  color: #64748b;
+}
+
+.login-footer-links .el-link {
+  font-weight: 500;
+  color: #0891b2;
+  transition: all 0.2s ease;
+}
+
+.login-footer-links .el-link:hover {
+  color: #0e7490;
 }
 
 .login-tips {
-  margin-top: 16px;
-  padding: 12px;
-  background: #f5f7fa;
-  border-radius: 8px;
+  margin-top: 20px;
+  padding: 14px 18px;
+  background: linear-gradient(135deg, rgba(34, 197, 94, 0.08) 0%, rgba(8, 145, 178, 0.06) 100%);
+  border-radius: 12px;
   text-align: center;
+  border: 1px solid rgba(34, 197, 94, 0.15);
 }
 
 .login-tips p {
   margin: 0;
   font-size: 13px;
-  color: #606266;
+  color: #0e7490;
+  font-weight: 500;
 }
 
 .copyright-footer {
   margin-top: 32px;
   text-align: center;
+  position: relative;
+  z-index: 1;
 }
 
 .copyright-footer p {
-  color: rgba(255, 255, 255, 0.7);
+  color: #64748b;
   font-size: 13px;
   margin: 0;
+  opacity: 0.8;
 }
-</style>

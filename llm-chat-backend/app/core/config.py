@@ -35,6 +35,10 @@ class Settings(BaseSettings):
     DIFY_DATASET_ID: Optional[str] = None
     DIFY_API_BASE: str = "https://api.dify.ai/v1"
     
+    # SerpAPI 配置（用于智能体搜索）
+    # 从 https://serpapi.com/ 获取
+    SERPAPI_KEY: Optional[str] = None
+    
     # 文件上传配置
     UPLOAD_DIR: str = "uploads/images"
     MAX_FILE_SIZE: int = 10 * 1024 * 1024  # 10MB

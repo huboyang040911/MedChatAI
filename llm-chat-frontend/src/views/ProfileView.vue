@@ -333,21 +333,35 @@ onMounted(() => {
 </script>
 
 <style scoped>
+/* ============================================
+   用户信息界面 - 医疗专业主题
+   设计系统: Accessible & Ethical
+   主色调: 医疗蓝 #0891B2 | 健康绿 #22C55E
+   ============================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap');
+
 .profile-container {
   min-height: 100vh;
-  background: #f5f7fa;
+  background: linear-gradient(135deg, #f0fdfa 0%, #e0f2fe 100%);
+  font-family: 'Figtree', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
+/* ============================================
+   顶部导航栏 - 医疗主题
+   ============================================ */
 .profile-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 24px;
-  background: white;
-  border-bottom: 1px solid #e4e7ed;
+  padding: 16px 32px;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(8, 145, 178, 0.1);
   position: sticky;
   top: 0;
   z-index: 100;
+  box-shadow: 0 2px 16px rgba(8, 145, 178, 0.06);
 }
 
 .header-left,
@@ -361,20 +375,80 @@ onMounted(() => {
 }
 
 .header-title {
-  font-size: 20px;
-  font-weight: 600;
-  color: #303133;
+  font-size: 22px;
+  font-weight: 700;
+  background: linear-gradient(135deg, #0891b2 0%, #0e7490 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
   margin: 0;
+  letter-spacing: -0.3px;
 }
 
+/* 返回按钮样式 */
+:deep(.header-left .el-button) {
+  color: #64748b;
+  font-weight: 500;
+  transition: all 0.2s ease;
+}
+
+:deep(.header-left .el-button:hover) {
+  color: #0891b2;
+  background: rgba(8, 145, 178, 0.08);
+}
+
+/* 保存按钮样式 */
+:deep(.header-right .el-button) {
+  background: linear-gradient(135deg, #0891b2 0%, #06b6d4 100%);
+  border: none;
+  border-radius: 10px;
+  padding: 10px 20px;
+  font-weight: 500;
+  box-shadow: 0 4px 14px rgba(8, 145, 178, 0.25);
+  transition: all 0.25s ease;
+}
+
+:deep(.header-right .el-button:hover) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(8, 145, 178, 0.35);
+  background: linear-gradient(135deg, #0e7490 0%, #0891b2 100%);
+}
+
+/* ============================================
+   主内容区 - 卡片样式
+   ============================================ */
 .profile-content {
   max-width: 800px;
   margin: 0 auto;
-  padding: 24px;
+  padding: 32px 24px;
 }
 
 .profile-card {
-  margin-bottom: 24px;
+  margin-bottom: 28px;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border-radius: 20px;
+  border: 1px solid rgba(8, 145, 178, 0.1);
+  box-shadow: 0 8px 32px rgba(8, 145, 178, 0.08);
+  overflow: hidden;
+  animation: cardSlideIn 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes cardSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+:deep(.profile-card .el-card__header) {
+  background: linear-gradient(135deg, rgba(8, 145, 178, 0.06) 0%, rgba(34, 211, 238, 0.04) 100%);
+  border-bottom: 1px solid rgba(8, 145, 178, 0.08);
+  padding: 18px 24px;
 }
 
 .card-header {
@@ -382,20 +456,91 @@ onMounted(() => {
   align-items: center;
   justify-content: space-between;
   font-weight: 600;
+  font-size: 16px;
+  color: #0f172a;
+}
+
+:deep(.card-header .el-tag) {
+  border-radius: 8px;
+  font-weight: 500;
 }
 
 .profile-form {
   max-width: 600px;
+  padding: 8px 0;
 }
 
+/* ============================================
+   表单元素样式 - 医疗主题
+   ============================================ */
+:deep(.profile-form .el-form-item__label) {
+  font-weight: 600;
+  color: #334155;
+  font-size: 14px;
+}
+
+:deep(.profile-form .el-input__wrapper) {
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(8, 145, 178, 0.06);
+  border: 1px solid rgba(8, 145, 178, 0.12);
+  transition: all 0.25s ease;
+}
+
+:deep(.profile-form .el-input__wrapper:hover) {
+  border-color: rgba(8, 145, 178, 0.25);
+  box-shadow: 0 4px 12px rgba(8, 145, 178, 0.1);
+}
+
+:deep(.profile-form .el-input__wrapper.is-focus) {
+  border-color: #0891b2;
+  box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.1), 0 4px 16px rgba(8, 145, 178, 0.12);
+}
+
+:deep(.profile-form .el-textarea__inner) {
+  border-radius: 12px;
+  border: 1px solid rgba(8, 145, 178, 0.12);
+  box-shadow: 0 2px 8px rgba(8, 145, 178, 0.06);
+  padding: 12px 16px;
+  transition: all 0.25s ease;
+}
+
+:deep(.profile-form .el-textarea__inner:hover) {
+  border-color: rgba(8, 145, 178, 0.25);
+  box-shadow: 0 4px 12px rgba(8, 145, 178, 0.1);
+}
+
+:deep(.profile-form .el-textarea__inner:focus) {
+  border-color: #0891b2;
+  box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.1), 0 4px 16px rgba(8, 145, 178, 0.12);
+}
+
+:deep(.profile-form .el-input-number .el-input__wrapper) {
+  border-radius: 12px;
+}
+
+:deep(.profile-form .el-select .el-input__wrapper) {
+  border-radius: 12px;
+}
+
+/* ============================================
+   头像区域 - 医疗主题
+   ============================================ */
 .avatar-section {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 20px;
 }
 
 .user-avatar {
-  border: 2px solid #e4e7ed;
+  border: 3px solid rgba(8, 145, 178, 0.15);
+  box-shadow: 0 4px 16px rgba(8, 145, 178, 0.15);
+  transition: all 0.25s ease;
+}
+
+.user-avatar:hover {
+  border-color: rgba(8, 145, 178, 0.3);
+  box-shadow: 0 6px 20px rgba(8, 145, 178, 0.2);
+  transform: scale(1.02);
 }
 
 .avatar-uploader {
@@ -404,21 +549,74 @@ onMounted(() => {
   gap: 8px;
 }
 
+:deep(.avatar-uploader .el-button) {
+  color: #0891b2;
+  font-weight: 500;
+  transition: all 0.2s ease;
+}
+
+:deep(.avatar-uploader .el-button:hover) {
+  color: #0e7490;
+  background: rgba(8, 145, 178, 0.08);
+}
+
+/* ============================================
+   提示卡片 - 医疗主题
+   ============================================ */
 .tips-card {
-  background: #f0f9ff;
-  border: 1px solid #bae6fd;
+  background: linear-gradient(135deg, rgba(34, 197, 94, 0.08) 0%, rgba(8, 145, 178, 0.06) 100%);
+  border: 1px solid rgba(34, 197, 94, 0.2);
+  border-radius: 20px;
+  box-shadow: 0 8px 32px rgba(34, 197, 94, 0.08);
+  animation: cardSlideIn 0.5s cubic-bezier(0.4, 0, 0.2, 1) 0.1s both;
+}
+
+:deep(.tips-card .el-card__header) {
+  background: linear-gradient(135deg, rgba(34, 197, 94, 0.1) 0%, rgba(8, 145, 178, 0.06) 100%);
+  border-bottom: 1px solid rgba(34, 197, 94, 0.15);
+  padding: 18px 24px;
 }
 
 .tips-content {
-  color: #606266;
+  color: #475569;
   line-height: 2;
+  font-size: 14px;
 }
 
 .tips-content p {
   margin: 0;
+  padding: 4px 0;
 }
 
-:deep(.el-form-item__label) {
-  font-weight: 500;
+.tips-content strong {
+  color: #0891b2;
+  font-weight: 600;
 }
-</style>
+
+/* ============================================
+   响应式布局
+   ============================================ */
+@media (max-width: 768px) {
+  .profile-header {
+    padding: 12px 16px;
+  }
+  
+  .header-title {
+    font-size: 18px;
+  }
+  
+  .profile-content {
+    padding: 20px 16px;
+  }
+  
+  .profile-card {
+    border-radius: 16px;
+  }
+  
+  .avatar-section {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+}
+</style>, 178, 0.1), 0 4px 16px rgba(8, 145

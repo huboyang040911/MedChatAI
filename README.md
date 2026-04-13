@@ -1,22 +1,26 @@
 # 医疗智能对话系统
 
-一个基于大语言模型的医疗领域智能对话系统，支持知识库检索、图片OCR识别、流式响应以及智能体集成等功能。
+一个基于大语言模型的医疗领域智能对话系统，支持知识库检索、图片OCR识别、流式响应、智能体联网搜索以及个性化用户档案等功能。
 
 ## 功能特性
 
 ### 核心功能
 - **智能对话**：基于大语言模型的医疗问答，支持流式响应
 - **知识库检索**：集成 Dify 知识库，提供专业医疗知识支持
+- **智能体搜索**：基于 ReAct 范式的智能体，支持联网搜索权威医疗资料
 - **图片OCR**：支持上传图片并识别文字内容
 - **用户管理**：完整的用户注册、登录、信息管理功能
-- **个人信息参考**：AI可根据用户年龄、性别、既往病史提供个性化建议
+- **个性化档案**：AI可根据用户年龄、性别、既往病史提供个性化建议
+- **隐私控制**：用户可选择是否在本次对话中参考个人信息
 
 ### 技术亮点
+- **ReAct 智能体**：实现 Thought-Action-Observation-Answer 推理范式
 - **流式响应**：SSE (Server-Sent Events) 实现打字机效果
-- **知识库集成**：Dify 知识库检索，提供准确的医疗信息
+- **知识融合**：Dify 知识库与 SerpAPI 搜索结果智能融合
 - **图片识别**：百度OCR API 识别图片中的文字
 - **Markdown渲染**：支持代码块、列表、加粗等格式
 - **响应式设计**：适配不同屏幕尺寸
+- **医疗主题UI**：专业医疗配色与交互设计
 
 ## 技术栈
 
@@ -25,6 +29,8 @@
 - **数据库**：MySQL + SQLAlchemy (异步)
 - **AI模型**：OpenAI GPT-4 / 其他兼容OpenAI API的模型
 - **知识库**：Dify API
+- **智能体**：ReAct 范式实现，支持联网搜索
+- **搜索引擎**：SerpAPI (Google搜索)
 - **OCR识别**：百度OCR API
 - **其他**：Alembic(数据库迁移)、Pydantic(数据验证)
 
@@ -35,6 +41,7 @@
 - **状态管理**：Pinia
 - **Markdown渲染**：marked
 - **HTTP客户端**：Axios
+- **设计系统**：医疗专业主题 (医疗蓝 #0891B2 | 健康绿 #22C55E)
 
 ## 项目结构
 
@@ -47,6 +54,13 @@
 │   │   ├── models/           # 数据库模型
 │   │   ├── schemas/          # Pydantic模型
 │   │   ├── services/         # 业务逻辑
+│   │   │   ├── agent/        # ReAct智能体
+│   │   │   │   ├── react_agent.py      # ReAct主控制器
+│   │   │   │   ├── tools/              # 工具集
+│   │   │   │   │   └── search_tool.py  # SerpAPI搜索
+│   │   │   │   └── fusion/             # 结果融合引擎
+│   │   │   │       └── fusion_engine.py
+│   │   │   └── agent_llm_service.py    # 智能体LLM服务
 │   │   └── main.py           # 应用入口
 │   ├── requirements.txt      # Python依赖
 │   └── .env.example          # 环境变量示例
@@ -54,6 +68,10 @@
 ├── llm-chat-frontend/         # 前端项目
 │   ├── src/
 │   │   ├── views/            # 页面组件
+│   │   │   ├── ChatView.vue  # 聊天界面
+│   │   │   ├── ProfileView.vue # 用户信息界面
+│   │   │   ├── LoginView.vue # 登录界面
+│   │   │   └── RegisterView.vue # 注册界面
 │   │   ├── stores/           # Pinia状态管理
 │   │   ├── services/         # API服务
 │   │   └── router/           # 路由配置
@@ -150,6 +168,9 @@ OPENAI_MODEL=gpt-4
 DIFY_API_KEY=your_dify_api_key
 DIFY_DATASET_ID=your_dataset_id
 
+# SerpAPI 搜索配置（智能体联网搜索）
+SERPAPI_KEY=your_serpapi_key
+
 # 百度OCR配置
 BAIDU_OCR_API_KEY=your_baidu_ocr_api_key
 BAIDU_OCR_SECRET_KEY=your_baidu_ocr_secret_key
@@ -164,6 +185,23 @@ SECRET_KEY=your_secret_key_for_jwt
 VITE_API_BASE_URL=http://localhost:8000/api/v1
 ```
 
+## ReAct 智能体工作原理
+
+本系统实现了基于 ReAct (Reasoning + Acting) 范式的智能体，工作流程如下：
+
+```
+┌─────────────┐    ┌─────────────┐    ┌─────────────┐    ┌─────────────┐
+│   Thought   │ -> │   Action    │ -> │ Observation│ -> │   Answer    │
+│   分析问题   │    │  执行搜索   │    │  整理信息   │    │  生成回答   │
+└─────────────┘    └─────────────┘    └─────────────┘    └─────────────┘
+```
+
+### 智能体特性
+- **智能决策**：自动分析用户问题，判断是否需要联网搜索
+- **并行检索**：同时查询 Dify 知识库和 SerpAPI 搜索引擎
+- **结果融合**：将搜索结果与知识库内容智能融合，生成综合回答
+- **来源标注**：提供搜索来源，增强回答可信度
+
 ## API文档
 
 启动后端服务后，访问 http://localhost:8000/docs 查看自动生成的 Swagger API 文档。
@@ -176,9 +214,15 @@ VITE_API_BASE_URL=http://localhost:8000/api/v1
 - [x] 图片OCR识别
 - [x] 用户管理系统
 - [x] 个人信息参考
+- [x] ReAct 智能体联网搜索
+- [x] UI/UX 医疗主题美化
 - [ ] 多轮对话上下文优化
 - [ ] 语音输入输出
-- [ ] 集成智能体联网辅助检索功能
+- [ ] 移动端适配优化
+
+## 更新日志
+
+详见 [CHANGELOG.md](./CHANGELOG.md)
 
 ## 贡献指南
 
@@ -202,4 +246,4 @@ VITE_API_BASE_URL=http://localhost:8000/api/v1
 
 ---
 
-**注意**：使用本项目需要配置自己的 API 密钥（OpenAI、Dify、百度OCR等），请确保遵守相关服务条款。
+**注意**：使用本项目需要配置自己的 API 密钥（OpenAI、Dify、SerpAPI、百度OCR等），请确保遵守相关服务条款。
