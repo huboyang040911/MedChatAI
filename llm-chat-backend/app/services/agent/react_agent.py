@@ -3,6 +3,7 @@ ReAct Agent控制器
 实现单轮ReAct范式：Thought -> Action -> Observation -> Answer
 """
 import json
+import asyncio
 from typing import Dict, List, Optional, Any, AsyncGenerator
 from dataclasses import dataclass, field
 from datetime import datetime

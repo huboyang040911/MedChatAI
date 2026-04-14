@@ -81,6 +81,9 @@ apiClient.interceptors.response.use(
   }
 )
 
+// API 基础 URL
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1'
+
 // API 请求封装
 export const api = {
   get: <T>(url: string, config?: AxiosRequestConfig): Promise<T> =>

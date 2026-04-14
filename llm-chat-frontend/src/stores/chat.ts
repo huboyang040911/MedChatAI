@@ -11,6 +11,14 @@ export interface Message {
   created_at: string  // 后端返回 ISO 格式
   timestamp?: number  // 前端转换后的时间戳（用于显示）
   firstTokenTime?: number  // 首token响应时间（秒）
+  // 智能体搜索相关字段
+  sources?: Array<{
+    title: string
+    link: string
+    source: string
+    snippet: string
+  }>
+  sources_summary?: string
 }
 
 export interface Conversation {
@@ -39,8 +47,31 @@ interface SendMessageResponse {
 interface StreamCallbacks {
   onStart?: (firstTokenTime: number) => void
   onToken?: (token: string) => void
+  onSearchStatus?: (status: SearchStatus) => void  // 搜索状态回调
+  onSources?: (sources: SourcesInfo) => void       // 来源信息回调
   onEnd?: () => void
   onError?: (error: string) => void
+}
+
+// 搜索状态
+interface SearchStatus {
+  type: 'search_status'
+  status: 'searching' | 'completed' | 'failed'
+  message: string
+  result_count?: number
+}
+
+// 来源信息
+interface SourcesInfo {
+  type: 'sources'
+  has_search: boolean
+  sources_summary: string
+  sources: Array<{
+    title: string
+    link: string
+    source: string
+    snippet: string
+  }>
 }
 
 export const useChatStore = defineStore('chat', () => {
@@ -51,6 +82,7 @@ export const useChatStore = defineStore('chat', () => {
   const streamingContent = ref('')  // 当前流式生成的内容
   const isStreaming = ref(false)     // 是否正在流式生成
   const useProfile = ref(false)      // 是否在回答中参考用户个人信息
+  const useAgent = ref(false)        // 是否启用智能体搜索功能
 
   // Getters
   const currentConversation = computed(() => {
@@ -203,9 +235,10 @@ export const useChatStore = defineStore('chat', () => {
         
         console.log('【开始流式请求】', `/conversations/${conversationId}/messages/stream`)
         console.log('【使用个人信息】', useProfile.value)
+        console.log('【使用智能体搜索】', useAgent.value)
         
         // 使用 fetch API 进行 SSE 请求
-        const url = `${baseUrl}/conversations/${conversationId}/messages/stream?use_profile=${useProfile.value}`
+        const url = `${baseUrl}/conversations/${conversationId}/messages/stream?use_profile=${useProfile.value}&use_agent=${useAgent.value}`
         fetch(url, {
           method: 'POST',
           headers: {
@@ -299,6 +332,20 @@ export const useChatStore = defineStore('chat', () => {
                         streamingContent.value += data.token
                         if (callbacks?.onToken) {
                           callbacks.onToken(data.token)
+                        }
+                        break
+                      
+                      case 'search_status':
+                        console.log('【搜索状态】', data)
+                        if (callbacks?.onSearchStatus) {
+                          callbacks.onSearchStatus(data as SearchStatus)
+                        }
+                        break
+                      
+                      case 'sources':
+                        console.log('【来源信息】', data)
+                        if (callbacks?.onSources) {
+                          callbacks.onSources(data as SourcesInfo)
                         }
                         break
                         
@@ -447,6 +494,7 @@ export const useChatStore = defineStore('chat', () => {
     isStreaming,
     streamingContent,
     useProfile,
+    useAgent,
     fetchConversations,
     createConversation,
     fetchConversationDetail,

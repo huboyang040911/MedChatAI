@@ -5,6 +5,7 @@
 from typing import List, Dict, Optional, AsyncGenerator, Any
 import time
 import asyncio
+import json
 
 from app.models.message import Message
 from app.services.llm_service import llm_service

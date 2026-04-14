@@ -18,6 +18,7 @@ from app.services.llm_service import llm_service
 from app.services.ocr_service import ocr_service
 from app.services.dify_service import dify_service
 from app.services.user_service import UserService
+from app.services.agent_llm_service import agent_llm_service
 from app.api.deps import get_current_user
 
 router = APIRouter(prefix="/conversations", tags=["消息管理-流式"])
@@ -28,6 +29,7 @@ async def send_message_stream(
     conversation_id: int = FastApiPath(..., description="对话ID"),
     message_data: MessageCreate = None,
     use_profile: bool = Query(False, description="是否在回答中参考用户个人信息"),
+    use_agent: bool = Query(False, description="是否启用智能体搜索功能"),
     user_id: int = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
@@ -40,10 +42,13 @@ async def send_message_stream(
     SSE 事件格式：
     - event: start - 开始生成，包含首token时间
     - event: token - 逐字内容
+    - event: search_status - 搜索状态（仅启用智能体时）
+    - event: sources - 来源信息（仅启用智能体时）
     - event: end - 生成完成，包含完整消息ID
     
     参数：
     - use_profile: 是否在回答中参考用户个人信息（年龄、性别、既往病史等）
+    - use_agent: 是否启用智能体搜索功能（会搜索权威医疗网站获取最新信息）
     """
     print(f"\n{'='*60}")
     print(f"【收到流式消息请求】")
@@ -51,6 +56,7 @@ async def send_message_stream(
     print(f"用户ID: {user_id}")
     print(f"消息内容: {message_data.content}")
     print(f"使用个人信息: {use_profile}")
+    print(f"启用智能体搜索: {use_agent}")
     print(f"{'='*60}\n")
     
     # 检查对话是否存在且属于当前用户
@@ -139,30 +145,92 @@ async def send_message_stream(
         start_time = time.time()
         
         print(f"\n【开始流式生成】")
+        print(f"  使用智能体: {use_agent}")
         
-        # 调用流式 LLM
-        token_count = 0
-        async for token in llm_service.chat_completion_stream_with_system_prompt(
-            messages=history,
-            system_prompt=system_prompt
-        ):
-            # 记录首token时间
-            if first_token_time is None:
-                first_token_time = time.time() - start_time
-                print(f"  首token响应时间: {first_token_time:.3f}s")
+        # 如果启用智能体，使用AgentLLMService
+        if use_agent:
+            # 构建用户profile
+            user_profile = None
+            if use_profile and user:
+                user_profile = {
+                    "nickname": user.nickname,
+                    "age": user.age,
+                    "gender": user.gender,
+                    "pmh": user.pmh
+                }
+            
+            # 使用Agent流式生成
+            token_count = 0
+            sources_info = None
+            
+            async for chunk in agent_llm_service.chat_with_agent_stream(
+                messages=history,
+                user_profile=user_profile,
+                search_enabled=True
+            ):
+                # 检查是否是JSON格式的控制消息
+                if chunk.startswith('{"type":'):
+                    try:
+                        control_msg = json.loads(chunk)
+                        msg_type = control_msg.get('type')
+                        
+                        if msg_type == 'search_status':
+                            # 转发搜索状态事件
+                            yield f"event: search_status\ndata: {json.dumps(control_msg)}\n\n"
+                            continue
+                        elif msg_type == 'sources':
+                            # 保存来源信息，稍后发送
+                            sources_info = control_msg
+                            continue
+                    except json.JSONDecodeError:
+                        pass
                 
-                # 发送开始事件，包含首token时间
-                yield f"event: start\ndata: {json.dumps({'first_token_time': first_token_time})}\n\n"
+                # 记录首token时间
+                if first_token_time is None:
+                    first_token_time = time.time() - start_time
+                    print(f"  首token响应时间: {first_token_time:.3f}s")
+                    
+                    # 发送开始事件，包含首token时间
+                    yield f"event: start\ndata: {json.dumps({'first_token_time': first_token_time})}\n\n"
+                
+                full_content += chunk
+                token_count += 1
+                
+                # 调试日志（每20个token打印一次）
+                if token_count <= 5 or token_count % 20 == 0:
+                    print(f"  发送token #{token_count}: {repr(chunk[:20])}")
+                
+                # 发送token事件
+                yield f"event: token\ndata: {json.dumps({'token': chunk})}\n\n"
             
-            full_content += token
-            token_count += 1
-            
-            # 调试日志（每20个token打印一次）
-            if token_count <= 5 or token_count % 20 == 0:
-                print(f"  发送token #{token_count}: {repr(token)}")
-            
-            # 发送token事件
-            yield f"event: token\ndata: {json.dumps({'token': token})}\n\n"
+            # 发送来源信息事件
+            if sources_info:
+                yield f"event: sources\ndata: {json.dumps(sources_info)}\n\n"
+        
+        else:
+            # 原有逻辑：调用流式 LLM
+            token_count = 0
+            async for token in llm_service.chat_completion_stream_with_system_prompt(
+                messages=history,
+                system_prompt=system_prompt
+            ):
+                # 记录首token时间
+                if first_token_time is None:
+                    first_token_time = time.time() - start_time
+                    print(f"  首token响应时间: {first_token_time:.3f}s")
+                    
+                    # 发送开始事件，包含首token时间
+                    yield f"event: start\ndata: {json.dumps({'first_token_time': first_token_time})}\n\n"
+                
+                full_content += token
+                token_count += 1
+                
+                # 调试日志（每20个token打印一次）
+                if token_count <= 5 or token_count % 20 == 0:
+                    print(f"  发送token #{token_count}: {repr(token)}")
+                
+                # 发送token事件
+                yield f"event: token\ndata: {json.dumps({'token': token})}\n\n"
         
         # 保存AI回复到数据库
         assistant_message = await MessageService.create_message(

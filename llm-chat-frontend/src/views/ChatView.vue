@@ -51,6 +51,14 @@
           <template #dropdown>
             <el-dropdown-menu>
               <el-dropdown-item command="profile" :icon="User">用户信息</el-dropdown-item>
+              <!-- 管理员入口 -->
+              <el-dropdown-item
+                v-if="userStore.user?.username === 'admin'"
+                command="admin"
+                :icon="Management"
+              >
+                用户管理
+              </el-dropdown-item>
               <el-dropdown-item divided command="logout" :icon="SwitchButton">退出登录</el-dropdown-item>
             </el-dropdown-menu>
           </template>
@@ -109,6 +117,24 @@
                   ⚡ 首字 {{ message.firstTokenTime.toFixed(2) }}s
                 </span>
               </div>
+              <!-- 引用来源（可折叠）-->
+              <div v-if="message.sources && message.sources.length > 0" class="message-sources">
+                <div class="sources-header" @click="toggleSources(message.id)">
+                  <el-icon class="sources-icon"><Document /></el-icon>
+                  <span class="sources-summary">参考来源：{{ message.sources_summary || `${message.sources.length}个权威来源` }}</span>
+                  <el-icon class="sources-toggle" :class="{ 'is-open': expandedSources.includes(message.id) }">
+                    <ArrowDown />
+                  </el-icon>
+                </div>
+                <div v-show="expandedSources.includes(message.id)" class="sources-list">
+                  <div v-for="(source, idx) in message.sources" :key="idx" class="source-item">
+                    <span class="source-number">{{ idx + 1 }}.</span>
+                    <a :href="source.link" target="_blank" rel="noopener noreferrer" class="source-link">
+                      [{{ source.source }}] {{ source.title }}
+                    </a>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -123,10 +149,16 @@
                 <span class="typing-cursor">|</span>
               </div>
               <div class="message-meta">
+                <!-- 搜索状态显示 -->
+                <span v-if="searchStatus" class="search-status">
+                  <el-icon class="is-loading" v-if="searchStatus.status === 'searching'"><Loading /></el-icon>
+                  <el-icon class="search-icon" v-else><Search /></el-icon>
+                  {{ searchStatus.message }}
+                </span>
                 <span v-if="firstTokenTime" class="first-token-time">
                   ⚡ 首字 {{ firstTokenTime.toFixed(2) }}s
                 </span>
-                <span v-else class="generating-status">
+                <span v-else-if="!searchStatus" class="generating-status">
                   <el-icon class="is-loading"><Loading /></el-icon> 生成中...
                 </span>
               </div>
@@ -149,20 +181,6 @@
 
       <!-- 输入区域 -->
       <div class="input-area">
-        <div class="input-toolbar">
-          <el-tooltip content="上传图片" placement="top">
-            <el-button class="toolbar-btn" :icon="Picture" circle @click="triggerImageUpload" />
-          </el-tooltip>
-          <input
-            ref="imageInput"
-            type="file"
-            accept="image/*"
-            multiple
-            style="display: none"
-            @change="handleImageSelect"
-          />
-        </div>
-
         <!-- 已选图片预览 -->
         <div v-if="selectedImages.length > 0" class="image-preview-area">
           <div v-for="(img, index) in selectedImages" :key="index" class="preview-item">
@@ -171,19 +189,7 @@
           </div>
         </div>
 
-        <!-- 使用个人信息开关 -->
-        <div class="profile-switch-area">
-          <el-switch
-            v-model="chatStore.useProfile"
-            active-text="参考我的个人信息"
-            inactive-text="不参考"
-            inline-prompt
-          />
-          <el-tooltip content="开启后，AI将根据您的年龄、性别、既往病史等信息提供个性化建议" placement="top">
-            <el-icon class="info-icon"><InfoFilled /></el-icon>
-          </el-tooltip>
-        </div>
-
+        <!-- 输入框区域 -->
         <div class="input-box">
           <el-input
             v-model="inputMessage"
@@ -204,9 +210,60 @@
           </el-button>
         </div>
 
-        <div class="input-tips">
-          <el-icon><InfoFilled /></el-icon>
-          <span>Enter 发送，Shift + Enter 换行</span>
+        <!-- 底部工具栏 -->
+        <div class="input-toolbar-row">
+          <!-- 左侧功能按钮 -->
+          <div class="toolbar-left">
+            <!-- 上传图片按钮 -->
+            <el-button
+              class="toolbar-btn"
+              :class="{ 'is-active': selectedImages.length > 0 }"
+              @click="triggerImageUpload"
+              title="上传图片"
+            >
+              <el-icon><Picture /></el-icon>
+              <span>图片</span>
+              <span v-if="selectedImages.length > 0" class="badge">{{ selectedImages.length }}</span>
+            </el-button>
+            <input
+              ref="imageInput"
+              type="file"
+              accept="image/*"
+              multiple
+              style="display: none"
+              @change="handleImageSelect"
+            />
+
+            <!-- 智能体搜索按钮 -->
+            <el-button
+              class="toolbar-btn"
+              :class="{ 'is-active': chatStore.useAgent }"
+              @click="chatStore.useAgent = !chatStore.useAgent"
+              title="智能体搜索"
+            >
+              <el-icon><Search /></el-icon>
+              <span>智能体</span>
+              <el-icon v-if="chatStore.useAgent" class="check-icon"><Check /></el-icon>
+            </el-button>
+
+            <!-- 参考个人信息按钮 -->
+            <el-button
+              class="toolbar-btn"
+              :class="{ 'is-active': chatStore.useProfile }"
+              @click="chatStore.useProfile = !chatStore.useProfile"
+              title="参考个人信息"
+            >
+              <el-icon><User /></el-icon>
+              <span>参考信息</span>
+              <el-icon v-if="chatStore.useProfile" class="check-icon"><Check /></el-icon>
+            </el-button>
+          </div>
+
+          <!-- 右侧提示 -->
+          <div class="input-tips">
+            <el-icon><InfoFilled /></el-icon>
+            <span>Enter 发送，Shift + Enter 换行</span>
+          </div>
         </div>
       </div>
     </main>
@@ -235,6 +292,10 @@ import {
   Close,
   InfoFilled,
   Loading,
+  Search,
+  Document,
+  Check,
+  Management,
 } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
 import { useChatStore } from '@/stores/chat'
@@ -261,6 +322,25 @@ const selectedImages = ref<{ file: File; preview: string; url?: string }[]>([])
 
 // 流式响应相关
 const firstTokenTime = ref<number | null>(null)
+
+// 智能体搜索状态
+interface SearchStatus {
+  status: 'searching' | 'completed' | 'failed'
+  message: string
+}
+const searchStatus = ref<SearchStatus | null>(null)
+
+// 引用来源展开状态
+const expandedSources = ref<number[]>([])
+
+// 当前消息的引用来源
+const currentSources = ref<Array<{
+  title: string
+  link: string
+  source: string
+  snippet: string
+}>>([])
+const currentSourcesSummary = ref('')
 
 // 当前对话
 const currentConversation = computed(() => {
@@ -332,9 +412,17 @@ const handleDeleteConversation = async (id: number) => {
 
 // 处理用户操作
 const handleUserCommand = async (command: string) => {
+  console.log('用户点击命令:', command)
+  console.log('当前用户:', userStore.user)
+  
   if (command === 'profile') {
     // 跳转到用户信息页面
     router.push('/profile')
+  } else if (command === 'admin') {
+    // 跳转到用户管理页面
+    console.log('正在跳转到管理员页面...')
+    await router.push('/admin/users')
+    console.log('跳转完成')
   } else if (command === 'logout') {
     await userStore.logout()
     router.push('/login')
@@ -434,6 +522,16 @@ const handleSend = async () => {
   }
 }
 
+// 切换引用来源展开状态
+const toggleSources = (messageId: number) => {
+  const index = expandedSources.value.indexOf(messageId)
+  if (index === -1) {
+    expandedSources.value.push(messageId)
+  } else {
+    expandedSources.value.splice(index, 1)
+  }
+}
+
 const sendMessageToConversation = async (conversationId: number, imageUrls: string[]) => {
   const content = inputMessage.value.trim()
 
@@ -441,8 +539,11 @@ const sendMessageToConversation = async (conversationId: number, imageUrls: stri
   inputMessage.value = ''
   selectedImages.value = []
   
-  // 重置首字时间
+  // 重置状态
   firstTokenTime.value = null
+  searchStatus.value = null
+  currentSources.value = []
+  currentSourcesSummary.value = ''
 
   // 调用流式 API 发送消息
   try {
@@ -458,19 +559,43 @@ const sendMessageToConversation = async (conversationId: number, imageUrls: stri
         onToken: () => {
           scrollToBottom()
         },
+        onSearchStatus: (status) => {
+          searchStatus.value = {
+            status: status.status,
+            message: status.message
+          }
+          scrollToBottom()
+        },
+        onSources: (sourcesInfo) => {
+          currentSources.value = sourcesInfo.sources
+          currentSourcesSummary.value = sourcesInfo.sources_summary
+          scrollToBottom()
+        },
         onEnd: () => {
-          // 不重置 firstTokenTime，让它继续显示在已完成的消息中
+          // 将来源信息附加到最后一条消息
+          const messages = currentConversation.value?.messages
+          if (messages && messages.length > 0) {
+            const lastMessage = messages[messages.length - 1]
+            if (lastMessage.role === 'assistant') {
+              lastMessage.sources = currentSources.value
+              lastMessage.sources_summary = currentSourcesSummary.value
+            }
+          }
+          // 重置搜索状态
+          searchStatus.value = null
           scrollToBottom()
         },
         onError: (error) => {
           ElMessage.error('发送消息失败: ' + error)
           firstTokenTime.value = null
+          searchStatus.value = null
         }
       }
     )
   } catch (error) {
     console.error('发送消息失败:', error)
     ElMessage.error('发送消息失败')
+    searchStatus.value = null
   }
 }
 
@@ -1139,6 +1264,106 @@ const getImagePreviewList = (images: string[]) => {
 }
 
 /* ============================================
+   搜索状态 - 医疗风格
+   ============================================ */
+.search-status {
+  color: #0891b2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+  font-size: 12px;
+}
+
+.search-status .search-icon {
+  color: #22c55e;
+}
+
+/* ============================================
+   引用来源 - 可折叠样式
+   ============================================ */
+.message-sources {
+  margin-top: 12px;
+  background: rgba(8, 145, 178, 0.04);
+  border-radius: 12px;
+  border: 1px solid rgba(8, 145, 178, 0.1);
+  overflow: hidden;
+}
+
+.sources-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  user-select: none;
+}
+
+.sources-header:hover {
+  background: rgba(8, 145, 178, 0.06);
+}
+
+.sources-icon {
+  color: #0891b2;
+  font-size: 14px;
+}
+
+.sources-summary {
+  flex: 1;
+  font-size: 12px;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.sources-toggle {
+  color: #94a3b8;
+  font-size: 12px;
+  transition: transform 0.2s ease;
+}
+
+.sources-toggle.is-open {
+  transform: rotate(180deg);
+}
+
+.sources-list {
+  padding: 0 14px 12px 14px;
+  border-top: 1px solid rgba(8, 145, 178, 0.08);
+}
+
+.source-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 0;
+  font-size: 12px;
+  border-bottom: 1px solid rgba(8, 145, 178, 0.06);
+}
+
+.source-item:last-child {
+  border-bottom: none;
+}
+
+.source-number {
+  color: #0891b2;
+  font-weight: 600;
+  min-width: 18px;
+}
+
+.source-link {
+  color: #0891b2;
+  text-decoration: none;
+  line-height: 1.5;
+  word-break: break-all;
+  transition: color 0.2s ease;
+}
+
+.source-link:hover {
+  color: #0e7490;
+  text-decoration: underline;
+}
+
+/* ============================================
    输入区域 - 医疗专业风格
    ============================================ */
 .input-area {
@@ -1149,24 +1374,69 @@ const getImagePreviewList = (images: string[]) => {
   box-shadow: 0 -4px 24px rgba(8, 145, 178, 0.06);
 }
 
-.input-toolbar {
+/* 底部工具栏 - 水平排列 */
+.input-toolbar-row {
   display: flex;
-  gap: 10px;
-  margin-bottom: 14px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+  gap: 16px;
+}
+
+.toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .toolbar-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  height: 36px;
   color: #64748b;
-  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.8);
   border: 1px solid rgba(8, 145, 178, 0.15);
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 500;
   transition: all 0.25s ease;
 }
 
 .toolbar-btn:hover {
   color: #0891b2;
   background: rgba(8, 145, 178, 0.08);
-  border-color: rgba(8, 145, 178, 0.25);
+  border-color: rgba(8, 145, 178, 0.3);
   transform: translateY(-1px);
+}
+
+.toolbar-btn.is-active {
+  color: #0891b2;
+  background: rgba(8, 145, 178, 0.12);
+  border-color: rgba(8, 145, 178, 0.4);
+}
+
+.toolbar-btn .badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  background: linear-gradient(135deg, #0891b2 0%, #06b6d4 100%);
+  color: white;
+  border-radius: 9px;
+  font-size: 11px;
+  font-weight: 600;
+  margin-left: 2px;
+}
+
+.toolbar-btn .check-icon {
+  color: #22c55e;
+  font-size: 14px;
+  margin-left: 2px;
 }
 
 .image-preview-area {
@@ -1178,34 +1448,6 @@ const getImagePreviewList = (images: string[]) => {
   background: rgba(8, 145, 178, 0.04);
   border-radius: 12px;
   border: 1px solid rgba(8, 145, 178, 0.08);
-}
-
-/* 使用个人信息开关区域 - 医疗主题 */
-.profile-switch-area {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 14px;
-  padding: 10px 16px;
-  background: linear-gradient(135deg, rgba(34, 197, 94, 0.08) 0%, rgba(34, 211, 238, 0.06) 100%);
-  border: 1px solid rgba(34, 197, 94, 0.2);
-  border-radius: 12px;
-  transition: all 0.25s ease;
-}
-
-.profile-switch-area:hover {
-  border-color: rgba(34, 197, 94, 0.3);
-  box-shadow: 0 2px 8px rgba(34, 197, 94, 0.1);
-}
-
-.profile-switch-area .info-icon {
-  color: #0891b2;
-  cursor: help;
-  transition: transform 0.2s ease;
-}
-
-.profile-switch-area .info-icon:hover {
-  transform: scale(1.1);
 }
 
 .preview-item {
@@ -1311,13 +1553,14 @@ const getImagePreviewList = (images: string[]) => {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-top: 10px;
   font-size: 12px;
-  color: #64748b;
+  color: #94a3b8;
+  white-space: nowrap;
 }
 
 .input-tips .el-icon {
   color: #0891b2;
+  font-size: 14px;
 }
 
 /* 响应式布局 */
@@ -1350,6 +1593,28 @@ const getImagePreviewList = (images: string[]) => {
   .message-image {
     width: 100px;
     height: 100px;
+  }
+
+  /* 移动端工具栏适配 */
+  .input-toolbar-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .toolbar-left {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .toolbar-btn {
+    padding: 6px 10px;
+    font-size: 12px;
+    height: 32px;
+  }
+
+  .input-tips {
+    font-size: 11px;
   }
 }
 </style>

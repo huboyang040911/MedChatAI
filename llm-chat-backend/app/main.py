@@ -7,7 +7,7 @@ import os
 
 from app.core.config import settings
 from app.models import engine, Base
-from app.api import auth, conversations, messages, upload, messages_stream
+from app.api import auth, conversations, messages, upload, messages_stream, admin
 from app.services.user_service import UserService
 from app.models import AsyncSessionLocal
 
@@ -76,6 +76,7 @@ app.include_router(conversations.router, prefix="/api/v1")
 app.include_router(messages.router, prefix="/api/v1")
 app.include_router(messages_stream.router, prefix="/api/v1")  # 流式消息路由
 app.include_router(upload.router, prefix="/api/v1")
+app.include_router(admin.router, prefix="/api/v1")  # 管理员路由
 
 
 @app.get("/")

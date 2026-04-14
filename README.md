@@ -1,6 +1,6 @@
 # 医疗智能对话系统
 
-一个基于大语言模型的医疗领域智能对话系统，支持知识库检索、图片OCR识别、流式响应、智能体联网搜索以及个性化用户档案等功能。
+一个基于大语言模型的医疗领域智能对话系统，支持知识库检索、图片OCR识别、流式响应、智能体联网搜索、个性化用户档案以及管理员后台等功能。
 
 ## 功能特性
 
@@ -12,6 +12,7 @@
 - **用户管理**：完整的用户注册、登录、信息管理功能
 - **个性化档案**：AI可根据用户年龄、性别、既往病史提供个性化建议
 - **隐私控制**：用户可选择是否在本次对话中参考个人信息
+- **管理员后台**：管理员可查看、编辑、删除所有用户信息
 
 ### 技术亮点
 - **ReAct 智能体**：实现 Thought-Action-Observation-Answer 推理范式
@@ -21,6 +22,7 @@
 - **Markdown渲染**：支持代码块、列表、加粗等格式
 - **响应式设计**：适配不同屏幕尺寸
 - **医疗主题UI**：专业医疗配色与交互设计
+- **权限管理**：基于角色的访问控制（RBAC）
 
 ## 技术栈
 
@@ -50,6 +52,11 @@
 ├── llm-chat-backend/          # 后端项目
 │   ├── app/
 │   │   ├── api/              # API路由
+│   │   │   ├── admin.py      # 管理员接口
+│   │   │   ├── auth.py       # 认证接口
+│   │   │   ├── conversations.py  # 对话管理
+│   │   │   ├── messages_stream.py # 流式消息
+│   │   │   └── upload.py     # 文件上传
 │   │   ├── core/             # 核心配置
 │   │   ├── models/           # 数据库模型
 │   │   ├── schemas/          # Pydantic模型
@@ -70,11 +77,15 @@
 │   │   ├── views/            # 页面组件
 │   │   │   ├── ChatView.vue  # 聊天界面
 │   │   │   ├── ProfileView.vue # 用户信息界面
+│   │   │   ├── AdminUsersView.vue # 管理员用户管理
 │   │   │   ├── LoginView.vue # 登录界面
 │   │   │   └── RegisterView.vue # 注册界面
-│   │   ├── stores/           # Pinia状态管理
 │   │   ├── services/         # API服务
-│   │   └── router/           # 路由配置
+│   │   │   ├── admin.ts      # 管理员API
+│   │   │   └── api.ts        # 通用API
+│   │   ├── stores/           # Pinia状态管理
+│   │   ├── router/           # 路由配置
+│   │   └── main.ts           # 入口文件
 │   ├── package.json          # Node依赖
 │   └── .env.example          # 环境变量示例
 │
@@ -148,8 +159,12 @@ npm run dev
 打开浏览器访问 http://localhost:5173
 
 默认测试账号：
-- 用户名：`admin`
-- 密码：`admin123`
+- **普通用户**：
+  - 用户名：`user`
+  - 密码：`user123`
+- **管理员**：
+  - 用户名：`admin`
+  - 密码：`admin123`
 
 ## 配置说明
 
@@ -179,6 +194,36 @@ BAIDU_OCR_SECRET_KEY=your_baidu_ocr_secret_key
 SECRET_KEY=your_secret_key_for_jwt
 ```
 
+### 获取 API 密钥
+
+#### 1. SerpAPI 密钥（智能体搜索功能必需）
+
+SerpAPI 用于智能体联网搜索权威医疗资料。
+
+**获取步骤：**
+1. 访问 [SerpAPI 官网](https://serpapi.com/)
+2. 注册账号（支持邮箱注册或GitHub登录）
+3. 进入 [Dashboard](https://serpapi.com/dashboard)
+4. 复制 **Your API Key**
+5. 将密钥填入 `.env` 文件的 `SERPAPI_KEY`
+
+**注意事项：**
+- 免费账户每月有 100 次搜索额度
+- 搜索范围限定在权威医疗网站（WHO、Mayo Clinic、WebMD等）
+- 如未配置或额度用尽，系统会自动降级为 LLM+Dify 模式
+
+#### 2. Dify API 密钥（知识库功能必需）
+
+1. 访问 [Dify 官网](https://dify.ai/)
+2. 创建知识库并上传医疗文档
+3. 在知识库设置中获取 API Key 和 Dataset ID
+
+#### 3. 百度OCR API 密钥（图片识别功能必需）
+
+1. 访问 [百度智能云](https://cloud.baidu.com/)
+2. 创建文字识别应用
+3. 获取 API Key 和 Secret Key
+
 ### 前端环境变量 (.env)
 
 ```env
@@ -202,9 +247,40 @@ VITE_API_BASE_URL=http://localhost:8000/api/v1
 - **结果融合**：将搜索结果与知识库内容智能融合，生成综合回答
 - **来源标注**：提供搜索来源，增强回答可信度
 
+## 管理员功能
+
+系统内置管理员功能，管理员账号（用户名：`admin`）拥有以下权限：
+
+### 用户管理
+- **查看用户列表**：分页展示所有注册用户基本信息
+- **搜索用户**：按用户名关键词搜索用户
+- **编辑用户信息**：修改用户昵称、年龄、性别、既往病史
+- **重置密码**：为任意用户重置登录密码
+- **删除用户**：删除用户账号及其所有对话记录
+
+### 访问方式
+1. 使用管理员账号登录系统
+2. 点击侧边栏用户头像下拉菜单
+3. 选择"用户管理"进入管理员后台
+
+### 权限控制
+- 仅用户名为 `admin` 的账号可访问管理功能
+- 后端 API 层面进行权限验证，防止越权访问
+- 管理员不能删除自己的账号
+
 ## API文档
 
 启动后端服务后，访问 http://localhost:8000/docs 查看自动生成的 Swagger API 文档。
+
+### 主要 API 分组
+
+| 分组 | 路径前缀 | 说明 |
+|-----|---------|------|
+| Auth | `/api/v1/auth` | 认证相关（登录、注册、用户信息） |
+| Conversations | `/api/v1/conversations` | 对话管理 |
+| Messages | `/api/v1/messages` | 消息发送与流式响应 |
+| Upload | `/api/v1/upload` | 文件上传 |
+| Admin | `/api/v1/admin` | 管理员功能（需管理员权限） |
 
 ## 开发计划
 
@@ -216,6 +292,7 @@ VITE_API_BASE_URL=http://localhost:8000/api/v1
 - [x] 个人信息参考
 - [x] ReAct 智能体联网搜索
 - [x] UI/UX 医疗主题美化
+- [x] 管理员后台功能
 - [ ] 多轮对话上下文优化
 - [ ] 语音输入输出
 - [ ] 移动端适配优化
