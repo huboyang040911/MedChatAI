@@ -10,13 +10,15 @@ export interface Message {
   images?: string[]
   created_at: string  // 后端返回 ISO 格式
   timestamp?: number  // 前端转换后的时间戳（用于显示）
-  firstTokenTime?: number  // 首token响应时间（秒）
+  first_token_time?: number  // 后端返回的首token响应时间（snake_case）
+  firstTokenTime?: number  // 前端使用的首token响应时间（camelCase）
   // 智能体搜索相关字段
   sources?: Array<{
     title: string
     link: string
     source: string
     snippet: string
+    type?: 'knowledge_base' | 'web_search'  // 来源类型
   }>
   sources_summary?: string
 }

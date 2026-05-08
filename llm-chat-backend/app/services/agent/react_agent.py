@@ -12,6 +12,7 @@ import httpx
 from app.core.config import settings
 from app.services.agent.tools.search_tool import search_tool, SearchResult
 from app.services.dify_service import DifyKnowledgeService
+from app.services.llm_service import llm_service
 
 
 @dataclass
@@ -75,20 +76,35 @@ class ReActAgent:
         print(f"【ReAct Agent】开始处理")
         print(f"  问题: {question}")
         print(f"  搜索启用: {search_enabled}")
+        print(f"  对话历史长度: {len(conversation_history) if conversation_history else 0}")
         print(f"{'='*60}")
         
         # Step 1: Thought - 分析问题并决策
         print("\n[Step 1] Thought: 分析问题...")
-        needs_search = self._analyze_needs_search(question, search_enabled)
-        print(f"  需要搜索: {needs_search}")
+        
+        # 使用LLM判断是否需要搜索
+        needs_search = await self._analyze_needs_search_by_llm(
+            conversation_history=conversation_history,
+            current_question=question,
+            search_enabled=search_enabled
+        )
+        print(f"  最终决策: {'需要搜索' if needs_search else '不需要搜索'}")
         
         # Step 2: Action - 并行执行搜索和知识库检索
         print("\n[Step 2] Action: 执行检索...")
         
-        # 构建搜索查询（提取核心医学关键词）
-        search_query = self._extract_search_query(question)
+        # 使用LLM提取搜索关键词（考虑上下文）
+        if needs_search:
+            search_query = await self._extract_keywords_by_llm(
+                conversation_history=conversation_history,
+                current_question=question
+            )
+        else:
+            # 不搜索时，仍使用简单提取用于Dify检索
+            search_query = self._extract_search_query(question)
+        
         state.search_query = search_query
-        print(f"  搜索关键词: {search_query}")
+        print(f"  最终搜索关键词: {search_query}")
         
         # 并行执行Dify检索和SerpAPI搜索
         tasks = []
@@ -96,7 +112,7 @@ class ReActAgent:
         # Dify知识库检索
         tasks.append(self._retrieve_dify(search_query))
         
-        # SerpAPI搜索（仅在启用时）
+        # SerpAPI搜索（仅在需要时）
         if needs_search:
             tasks.append(self._execute_search(search_query))
         else:
@@ -157,6 +173,171 @@ class ReActAgent:
         needs_search = any(keyword in question_lower for keyword in medical_keywords)
         
         return needs_search
+    
+    async def _extract_keywords_by_llm(
+        self,
+        conversation_history: Optional[List[Dict]] = None,
+        current_question: str = ""
+    ) -> str:
+        """
+        使用LLM从对话上下文中提取医学关键词
+        
+        Args:
+            conversation_history: 对话历史（最近3轮）
+            current_question: 当前用户问题
+            
+        Returns:
+            提取的关键词
+        """
+        print(f"\n    【LLM关键词提取】开始")
+        print(f"      当前问题: {current_question[:50]}...")
+        
+        try:
+            # 构建上下文文本
+            context_parts = []
+            if conversation_history:
+                # 取最近3轮对话（6条消息）
+                recent_messages = conversation_history[-6:] if len(conversation_history) >= 6 else conversation_history
+                for msg in recent_messages:
+                    role = msg.get('role', 'user')
+                    content = msg.get('content', '')
+                    if role == 'user':
+                        context_parts.append(f"用户: {content}")
+                    else:
+                        # AI回复截断，避免过长
+                        context_parts.append(f"AI: {content[:100]}...")
+            
+            context_str = "\n".join(context_parts) if context_parts else "无历史对话"
+            
+            system_prompt = """你是一个医学关键词提取专家。你的任务是从对话上下文中提取用于医疗搜索的核心关键词。
+
+要求：
+1. 提取核心医学实体：疾病名称、症状、药物名称、检查项目、治疗方式等
+2. 结合上下文理解用户的真实意图，不要只看最后一条消息
+3. 去除无关的修饰词、疑问词、语气词
+4. 保留关键的时间、程度等限定词（如"急性"、"慢性"、"严重"等）
+5. 输出3-5个关键词，用空格分隔
+6. 只输出关键词，不要输出其他内容
+
+示例：
+对话：
+用户: 我最近总是头痛
+AI: 头痛可能由多种原因引起...
+用户: 应该吃什么药？
+
+关键词: 头痛 治疗 药物"""
+
+            user_message = f"""对话上下文：
+{context_str}
+
+请提取关键词："""
+
+            print(f"      调用LLM提取关键词...")
+            keywords = await llm_service.simple_chat_completion(
+                system_prompt=system_prompt,
+                user_message=user_message,
+                temperature=0.3,
+                max_tokens=100
+            )
+            
+            if keywords:
+                print(f"      ✅ 提取成功: {keywords}")
+                return keywords
+            else:
+                print(f"      ⚠️ LLM返回空结果，回退到规则提取")
+                return self._extract_search_query(current_question)
+                
+        except Exception as e:
+            print(f"      ❌ LLM提取失败: {str(e)}")
+            print(f"      回退到规则提取")
+            return self._extract_search_query(current_question)
+    
+    async def _analyze_needs_search_by_llm(
+        self,
+        conversation_history: Optional[List[Dict]] = None,
+        current_question: str = "",
+        search_enabled: bool = False
+    ) -> bool:
+        """
+        使用LLM判断是否需要联网搜索
+        
+        Args:
+            conversation_history: 对话历史
+            current_question: 当前用户问题
+            search_enabled: 是否启用搜索功能
+            
+        Returns:
+            是否需要搜索
+        """
+        if not search_enabled:
+            print(f"\n    【搜索判断】搜索功能未启用")
+            return False
+        
+        print(f"\n    【LLM搜索判断】开始")
+        print(f"      当前问题: {current_question[:50]}...")
+        
+        try:
+            # 构建上下文
+            context_parts = []
+            if conversation_history:
+                recent_messages = conversation_history[-4:] if len(conversation_history) >= 4 else conversation_history
+                for msg in recent_messages:
+                    role = msg.get('role', 'user')
+                    content = msg.get('content', '')
+                    if role == 'user':
+                        context_parts.append(f"用户: {content}")
+            
+            context_str = "\n".join(context_parts) if context_parts else "无历史对话"
+            
+            system_prompt = """你是一个医疗搜索判断专家。你的任务是判断用户的问题是否需要联网搜索最新的医疗信息。
+
+**重要原则**：
+- 必须结合对话上下文理解用户的真实意图
+- 涉及用药、治疗建议的问题应优先搜索，确保安全性和准确性
+- 不确定时，倾向于搜索以获取权威信息
+
+判断标准：
+
+1. **需要搜索的情况**：
+   - 涉及药物治疗的问题（是否需要吃药、吃什么药、药物副作用等）
+   - 涉及最新医疗资讯（新药上市、最新治疗方案、疫情动态）
+   - 需要权威来源验证的医学建议
+   - 时效性强的问题（当前流行病、最新指南）
+   - 具体的诊断或治疗建议
+   - 结合上下文才能理解的复杂问题
+
+2. **不需要搜索的情况**：
+   - 纯粹的医学常识科普（如"什么是高血压"）
+   - 一般性的健康生活方式建议（如"如何预防感冒"）
+   - 明确的科普性问题，不涉及具体治疗
+
+回答要求：
+- 只回答"是"或"否"
+- 不要输出其他内容"""
+
+            user_message = f"""对话上下文：
+{context_str}
+
+当前问题：{current_question}
+
+是否需要联网搜索？"""
+
+            print(f"      调用LLM判断...")
+            answer = await llm_service.simple_chat_completion(
+                system_prompt=system_prompt,
+                user_message=user_message,
+                temperature=0.1,
+                max_tokens=10
+            )
+            
+            needs_search = answer.strip() == "是"
+            print(f"      ✅ 判断结果: {'需要搜索' if needs_search else '不需要搜索'}")
+            return needs_search
+            
+        except Exception as e:
+            print(f"      ❌ LLM判断失败: {str(e)}")
+            print(f"      回退到规则判断")
+            return self._analyze_needs_search(current_question, search_enabled)
     
     def _extract_search_query(self, question: str) -> str:
         """

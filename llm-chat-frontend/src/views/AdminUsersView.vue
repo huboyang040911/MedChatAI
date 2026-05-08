@@ -216,7 +216,7 @@ const deleteTarget = ref<UserListItem | null>(null)
 
 // 返回聊天页面
 const goBack = () => {
-  router.push('/chat')
+  router.push('/')
 }
 
 // 获取用户列表

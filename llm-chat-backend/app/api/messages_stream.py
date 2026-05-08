@@ -238,7 +238,8 @@ async def send_message_stream(
             conversation_id=conversation_id,
             role="assistant",
             content=full_content,
-            images=[]
+            images=[],
+            first_token_time=first_token_time  # 保存首token响应时间
         )
         
         total_time = time.time() - start_time

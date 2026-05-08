@@ -113,25 +113,44 @@
               </div>
               <div class="message-meta">
                 <span class="message-time">{{ formatTime(message.created_at) }}</span>
-                <span v-if="message.firstTokenTime" class="first-token-time">
-                  ⚡ 首字 {{ message.firstTokenTime.toFixed(2) }}s
+                <span v-if="message.firstTokenTime || message.first_token_time" class="first-token-time">
+                  ⚡ 首字 {{ (message.firstTokenTime || message.first_token_time).toFixed(2) }}s
                 </span>
               </div>
-              <!-- 引用来源（可折叠）-->
-              <div v-if="message.sources && message.sources.length > 0" class="message-sources">
-                <div class="sources-header" @click="toggleSources(message.id)">
-                  <el-icon class="sources-icon"><Document /></el-icon>
-                  <span class="sources-summary">参考来源：{{ message.sources_summary || `${message.sources.length}个权威来源` }}</span>
-                  <el-icon class="sources-toggle" :class="{ 'is-open': expandedSources.includes(message.id) }">
-                    <ArrowDown />
-                  </el-icon>
+              <!-- 引用来源（卡片式）-->
+              <div v-if="message.sources && message.sources.length > 0" class="message-sources-cards">
+                <div class="sources-title">
+                  <el-icon><Document /></el-icon>
+                  <span>参考来源</span>
+                  <el-tag size="small" type="info">{{ message.sources.length }}个来源</el-tag>
                 </div>
-                <div v-show="expandedSources.includes(message.id)" class="sources-list">
-                  <div v-for="(source, idx) in message.sources" :key="idx" class="source-item">
-                    <span class="source-number">{{ idx + 1 }}.</span>
-                    <a :href="source.link" target="_blank" rel="noopener noreferrer" class="source-link">
-                      [{{ source.source }}] {{ source.title }}
+                
+                <div class="sources-cards">
+                  <div v-for="(source, idx) in message.sources" :key="idx" class="source-card" :class="{ 'knowledge-base': source.type === 'knowledge_base' }">
+                    <div class="source-card-header">
+                      <el-tag size="small" :type="source.type === 'knowledge_base' ? 'success' : 'primary'">
+                        {{ source.type === 'knowledge_base' ? '📚 ' : '' }}{{ source.source }}
+                      </el-tag>
+                      <span class="source-card-number">#{{ idx + 1 }}</span>
+                    </div>
+                    
+                    <!-- 知识库来源：普通文本 -->
+                    <div v-if="source.type === 'knowledge_base'" class="source-card-title knowledge-title">
+                      {{ source.title }}
+                    </div>
+                    <!-- 网络搜索来源：链接 -->
+                    <a v-else :href="source.link" target="_blank" rel="noopener noreferrer" class="source-card-title">
+                      {{ source.title }}
                     </a>
+                    
+                    <div class="source-card-snippet">{{ source.snippet }}</div>
+                    
+                    <!-- 只有网络搜索来源才显示复制链接按钮 -->
+                    <div v-if="source.type !== 'knowledge_base'" class="source-card-actions">
+                      <el-button size="small" text @click="copySourceLink(source.link)">
+                        <el-icon><Link /></el-icon> 复制链接
+                      </el-button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -296,6 +315,7 @@ import {
   Document,
   Check,
   Management,
+  Link,
 } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
 import { useChatStore } from '@/stores/chat'
@@ -329,9 +349,6 @@ interface SearchStatus {
   message: string
 }
 const searchStatus = ref<SearchStatus | null>(null)
-
-// 引用来源展开状态
-const expandedSources = ref<number[]>([])
 
 // 当前消息的引用来源
 const currentSources = ref<Array<{
@@ -522,16 +539,6 @@ const handleSend = async () => {
   }
 }
 
-// 切换引用来源展开状态
-const toggleSources = (messageId: number) => {
-  const index = expandedSources.value.indexOf(messageId)
-  if (index === -1) {
-    expandedSources.value.push(messageId)
-  } else {
-    expandedSources.value.splice(index, 1)
-  }
-}
-
 const sendMessageToConversation = async (conversationId: number, imageUrls: string[]) => {
   const content = inputMessage.value.trim()
 
@@ -572,13 +579,17 @@ const sendMessageToConversation = async (conversationId: number, imageUrls: stri
           scrollToBottom()
         },
         onEnd: () => {
-          // 将来源信息附加到最后一条消息
+          // 将来源信息和首字耗时附加到最后一条消息
           const messages = currentConversation.value?.messages
           if (messages && messages.length > 0) {
             const lastMessage = messages[messages.length - 1]
             if (lastMessage.role === 'assistant') {
               lastMessage.sources = currentSources.value
               lastMessage.sources_summary = currentSourcesSummary.value
+              // 保存首字耗时
+              if (firstTokenTime.value) {
+                lastMessage.firstTokenTime = firstTokenTime.value
+              }
             }
           }
           // 重置搜索状态
@@ -649,6 +660,31 @@ const getImageUrl = (url: string) => {
 // 获取图片预览列表
 const getImagePreviewList = (images: string[]) => {
   return images.map((img) => getImageUrl(img))
+}
+
+// 复制来源链接
+const copySourceLink = async (link: string) => {
+  try {
+    await navigator.clipboard.writeText(link)
+    ElMessage.success('链接已复制到剪贴板')
+  } catch (error) {
+    // 降级方案：使用传统方法复制
+    const textArea = document.createElement('textarea')
+    textArea.value = link
+    textArea.style.position = 'fixed'
+    textArea.style.left = '-999999px'
+    textArea.style.top = '-999999px'
+    document.body.appendChild(textArea)
+    textArea.focus()
+    textArea.select()
+    try {
+      document.execCommand('copy')
+      ElMessage.success('链接已复制到剪贴板')
+    } catch (err) {
+      ElMessage.error('复制失败，请手动复制')
+    }
+    document.body.removeChild(textArea)
+  }
 }
 </script>
 
@@ -1280,87 +1316,127 @@ const getImagePreviewList = (images: string[]) => {
 }
 
 /* ============================================
-   引用来源 - 可折叠样式
+   引用来源 - 卡片式样式
    ============================================ */
-.message-sources {
-  margin-top: 12px;
-  background: rgba(8, 145, 178, 0.04);
-  border-radius: 12px;
-  border: 1px solid rgba(8, 145, 178, 0.1);
+.message-sources-cards {
+  margin-top: 16px;
+  background: linear-gradient(135deg, rgba(8, 145, 178, 0.03) 0%, rgba(34, 211, 238, 0.02) 100%);
+  border-radius: 16px;
+  border: 1px solid rgba(8, 145, 178, 0.12);
   overflow: hidden;
 }
 
-.sources-header {
+.sources-title {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 14px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  user-select: none;
-}
-
-.sources-header:hover {
-  background: rgba(8, 145, 178, 0.06);
-}
-
-.sources-icon {
-  color: #0891b2;
+  padding: 14px 16px;
+  background: rgba(8, 145, 178, 0.04);
+  border-bottom: 1px solid rgba(8, 145, 178, 0.08);
   font-size: 14px;
-}
-
-.sources-summary {
-  flex: 1;
-  font-size: 12px;
-  color: #64748b;
-  font-weight: 500;
-}
-
-.sources-toggle {
-  color: #94a3b8;
-  font-size: 12px;
-  transition: transform 0.2s ease;
-}
-
-.sources-toggle.is-open {
-  transform: rotate(180deg);
-}
-
-.sources-list {
-  padding: 0 14px 12px 14px;
-  border-top: 1px solid rgba(8, 145, 178, 0.08);
-}
-
-.source-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 8px 0;
-  font-size: 12px;
-  border-bottom: 1px solid rgba(8, 145, 178, 0.06);
-}
-
-.source-item:last-child {
-  border-bottom: none;
-}
-
-.source-number {
-  color: #0891b2;
   font-weight: 600;
-  min-width: 18px;
+  color: #0891b2;
 }
 
-.source-link {
-  color: #0891b2;
+.sources-title .el-icon {
+  font-size: 16px;
+}
+
+.sources-cards {
+  padding: 12px;
+  display: grid;
+  gap: 12px;
+}
+
+.source-card {
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 12px;
+  border: 1px solid rgba(8, 145, 178, 0.1);
+  padding: 14px;
+  transition: all 0.3s ease;
+}
+
+.source-card:hover {
+  border-color: rgba(8, 145, 178, 0.2);
+  box-shadow: 0 4px 12px rgba(8, 145, 178, 0.08);
+  transform: translateY(-2px);
+}
+
+.source-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.source-card-number {
+  font-size: 12px;
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+.source-card-title {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: #0f172a;
   text-decoration: none;
   line-height: 1.5;
-  word-break: break-all;
+  margin-bottom: 8px;
   transition: color 0.2s ease;
 }
 
-.source-link:hover {
+.source-card-title:hover {
+  color: #0891b2;
+}
+
+.source-card-snippet {
+  font-size: 12px;
+  color: #64748b;
+  line-height: 1.6;
+  margin-bottom: 10px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.source-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(8, 145, 178, 0.06);
+}
+
+.source-card-actions .el-button {
+  color: #0891b2;
+  font-size: 12px;
+}
+
+.source-card-actions .el-button:hover {
   color: #0e7490;
-  text-decoration: underline;
+}
+
+/* 知识库来源特殊样式 */
+.source-card.knowledge-base {
+  background: linear-gradient(135deg, rgba(34, 197, 94, 0.05) 0%, rgba(74, 222, 128, 0.03) 100%);
+  border-color: rgba(34, 197, 94, 0.15);
+}
+
+.source-card.knowledge-base:hover {
+  border-color: rgba(34, 197, 94, 0.25);
+  box-shadow: 0 4px 12px rgba(34, 197, 94, 0.1);
+}
+
+.source-card-title.knowledge-title {
+  color: #166534;
+  cursor: default;
+}
+
+.source-card-title.knowledge-title:hover {
+  color: #166534;
 }
 
 /* ============================================

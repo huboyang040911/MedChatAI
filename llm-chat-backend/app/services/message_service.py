@@ -14,14 +14,16 @@ class MessageService:
         conversation_id: int,
         role: str,
         content: str,
-        images: Optional[List[str]] = None
+        images: Optional[List[str]] = None,
+        first_token_time: Optional[float] = None
     ) -> Message:
         """创建消息"""
         db_message = Message(
             conversation_id=conversation_id,
             role=role,
             content=content,
-            images=json.dumps(images or [])
+            images=json.dumps(images or []),
+            first_token_time=first_token_time
         )
         db.add(db_message)
         await db.commit()

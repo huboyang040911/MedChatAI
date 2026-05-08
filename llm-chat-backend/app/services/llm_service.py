@@ -307,6 +307,67 @@ class LLMService:
         except Exception as e:
             yield f"发生错误: {str(e)}"
     
+    async def simple_chat_completion(
+        self,
+        system_prompt: str,
+        user_message: str,
+        temperature: float = 0.3,
+        max_tokens: Optional[int] = 500
+    ) -> str:
+        """
+        简单文本补全（用于关键词提取、判断等辅助任务）
+        
+        Args:
+            system_prompt: 系统提示词
+            user_message: 用户消息
+            temperature: 温度参数（默认0.3，更确定性）
+            max_tokens: 最大生成 token 数
+            
+        Returns:
+            AI 回复内容
+        """
+        if not self.api_key:
+            print(f"    ⚠️ 未配置 API Key，返回空字符串")
+            return ""
+        
+        try:
+            formatted_messages = [
+                {
+                    "role": "system",
+                    "content": system_prompt
+                },
+                {
+                    "role": "user",
+                    "content": user_message
+                }
+            ]
+            
+            payload = {
+                "model": self.model,
+                "messages": formatted_messages,
+                "temperature": temperature,
+                "stream": False
+            }
+            
+            if max_tokens:
+                payload["max_tokens"] = max_tokens
+            
+            response = await self.client.post(
+                "/chat/completions",
+                json=payload
+            )
+            
+            response.raise_for_status()
+            
+            result = response.json()
+            content = result["choices"][0]["message"]["content"]
+            
+            return content.strip()
+            
+        except Exception as e:
+            print(f"    ❌ 简单文本补全失败: {str(e)}")
+            return ""
+    
     async def close(self):
         """关闭 HTTP 客户端"""
         await self.client.aclose()

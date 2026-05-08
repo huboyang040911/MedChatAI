@@ -17,6 +17,7 @@ class MessageResponse(BaseModel):
     role: str
     content: str
     images: List[str] = []
+    first_token_time: Optional[float] = None  # 首token响应时间（秒）
     created_at: datetime
     
     class Config:

@@ -37,7 +37,7 @@ class FusionEngine:
         
         Args:
             llm_answer: LLM生成的回答（基于Dify知识库）
-            agent_state: Agent状态（包含搜索结果）
+            agent_state: Agent状态（包含搜索结果和Dify检索结果）
             
         Returns:
             FusionResult: 融合结果
@@ -45,9 +45,49 @@ class FusionEngine:
         question = agent_state.question
         search_results = agent_state.search_results
         search_success = agent_state.search_success
+        dify_results = agent_state.dify_results
         
-        # 如果没有搜索结果或搜索失败，直接返回LLM回答
-        if not search_success or not search_results:
+        # 合并所有来源
+        all_sources = []
+        
+        # 1. 添加Dify知识库来源
+        if dify_results:
+            for idx, result in enumerate(dify_results, 1):
+                dify_source = {
+                    "title": result.get("name", "知识库文档"),
+                    "link": "#",  # Dify文档没有外部链接
+                    "source": "知识库",
+                    "snippet": result.get("content", "")[:150] + "..." if len(result.get("content", "")) > 150 else result.get("content", ""),
+                    "type": "knowledge_base",  # 标记为知识库来源
+                    "score": result.get("score", 0)
+                }
+                all_sources.append(dify_source)
+        
+        # 2. 添加搜索来源
+        if search_success and search_results:
+            for result in search_results:
+                if hasattr(result, 'title'):
+                    search_source = {
+                        "title": result.title,
+                        "link": result.link,
+                        "source": result.source,
+                        "snippet": result.snippet,
+                        "type": "web_search"  # 标记为网络搜索来源
+                    }
+                elif isinstance(result, dict):
+                    search_source = {
+                        "title": result.get("title", ""),
+                        "link": result.get("link", ""),
+                        "source": result.get("source", ""),
+                        "snippet": result.get("snippet", ""),
+                        "type": "web_search"
+                    }
+                else:
+                    continue
+                all_sources.append(search_source)
+        
+        # 如果没有任何来源，直接返回LLM回答
+        if not all_sources:
             return FusionResult(
                 answer=llm_answer,
                 has_search=False,
@@ -56,10 +96,10 @@ class FusionEngine:
             )
         
         # 构建来源摘要
-        sources_summary = self._build_sources_summary(search_results)
+        sources_summary = self._build_sources_summary(all_sources)
         
         # 构建引用链接部分
-        sources_section = self._build_sources_section(search_results)
+        sources_section = self._build_sources_section(all_sources)
         
         # 融合回答
         # 策略：LLM回答为主，添加来源引用
@@ -67,35 +107,33 @@ class FusionEngine:
             llm_answer=llm_answer,
             sources_summary=sources_summary,
             sources_section=sources_section,
-            search_results=search_results
+            all_sources=all_sources
         )
         
         return FusionResult(
             answer=fused_answer,
             has_search=True,
             sources_summary=sources_summary,
-            sources=agent_state.sources
+            sources=all_sources
         )
     
-    def _build_sources_summary(self, search_results: List[Any]) -> str:
+    def _build_sources_summary(self, all_sources: List[Any]) -> str:
         """
         构建来源摘要
         
         Args:
-            search_results: 搜索结果
+            all_sources: 所有来源（包括知识库和网络搜索）
             
         Returns:
             来源摘要文本
         """
-        if not search_results:
+        if not all_sources:
             return ""
         
         # 提取来源名称并去重
         sources = []
-        for result in search_results:
-            if hasattr(result, 'source'):
-                sources.append(result.source)
-            elif isinstance(result, dict):
+        for result in all_sources:
+            if isinstance(result, dict):
                 sources.append(result.get('source', '未知来源'))
         
         unique_sources = list(dict.fromkeys(sources))  # 保持顺序去重
@@ -105,37 +143,40 @@ class FusionEngine:
         elif len(unique_sources) == 2:
             return f"{unique_sources[0]}和{unique_sources[1]}"
         else:
-            return f"{unique_sources[0]}、{unique_sources[1]}等{len(unique_sources)}个权威来源"
+            return f"{unique_sources[0]}、{unique_sources[1]}等{len(unique_sources)}个来源"
     
-    def _build_sources_section(self, search_results: List[Any]) -> str:
+    def _build_sources_section(self, all_sources: List[Any]) -> str:
         """
         构建引用链接部分
         
         Args:
-            search_results: 搜索结果
+            all_sources: 所有来源（包括知识库和网络搜索）
             
         Returns:
             格式化的引用文本
         """
-        if not search_results:
+        if not all_sources:
             return ""
         
         lines = ["\n---", "📚 参考来源："]
         
-        for idx, result in enumerate(search_results, 1):
-            if hasattr(result, 'title') and hasattr(result, 'link'):
-                title = result.title
-                link = result.link
-                source = result.source
-            elif isinstance(result, dict):
+        for idx, result in enumerate(all_sources, 1):
+            if isinstance(result, dict):
                 title = result.get('title', '未知标题')
                 link = result.get('link', '')
                 source = result.get('source', '未知来源')
+                source_type = result.get('type', 'web_search')
             else:
                 continue
             
-            lines.append(f"{idx}. [{source}] {title}")
-            lines.append(f"   {link}")
+            # 知识库来源特殊标记
+            if source_type == 'knowledge_base':
+                lines.append(f"{idx}. 📄 [{source}] {title}")
+            else:
+                lines.append(f"{idx}. [{source}] {title}")
+            
+            if link and link != "#":
+                lines.append(f"   {link}")
         
         lines.append("\n💡 本回答由AI结合医疗知识库及权威医学资料综合分析生成，仅供参考，不构成医疗建议。如有不适请及时就医。")
         
@@ -146,7 +187,7 @@ class FusionEngine:
         llm_answer: str,
         sources_summary: str,
         sources_section: str,
-        search_results: List[Any]
+        all_sources: List[Any]
     ) -> str:
         """
         融合回答
@@ -155,7 +196,7 @@ class FusionEngine:
             llm_answer: LLM回答
             sources_summary: 来源摘要
             sources_section: 来源引用部分
-            search_results: 搜索结果
+            all_sources: 所有来源
             
         Returns:
             融合后的回答

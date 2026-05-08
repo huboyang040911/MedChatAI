@@ -73,10 +73,17 @@ class AgentLLMService:
         print("\n[Step 1] 执行ReAct Agent...")
         agent_start = time.time()
         
+        # 将Message对象列表转换为字典列表，用于传递给Agent
+        conversation_history = [
+            {"role": msg.role, "content": msg.content}
+            for msg in messages
+        ]
+        
         agent_state = await react_agent.run(
             question=question,
             user_profile=user_profile,
-            search_enabled=search_enabled
+            search_enabled=search_enabled,
+            conversation_history=conversation_history
         )
         
         agent_time = time.time() - agent_start
@@ -178,19 +185,26 @@ class AgentLLMService:
         print("\n[Step 1] 执行ReAct Agent...")
         agent_start = time.time()
         
+        # 将Message对象列表转换为字典列表，用于传递给Agent
+        conversation_history = [
+            {"role": msg.role, "content": msg.content}
+            for msg in messages
+        ]
+        
         # 发送搜索状态
         if search_enabled:
             search_status = {
                 "type": "search_status",
                 "status": "searching",
-                "message": "正在搜索权威医疗资料..."
+                "message": "正在分析问题并搜索权威医疗资料..."
             }
             yield json.dumps(search_status, ensure_ascii=False) + "\n"
         
         agent_state = await react_agent.run(
             question=question,
             user_profile=user_profile,
-            search_enabled=search_enabled
+            search_enabled=search_enabled,
+            conversation_history=conversation_history
         )
         
         agent_time = time.time() - agent_start
@@ -249,7 +263,7 @@ class AgentLLMService:
                 "sources_summary": fusion_result.sources_summary,
                 "sources": fusion_result.sources
             }
-            yield "\n" + json.dumps(sources_info, ensure_ascii=False)
+            yield json.dumps(sources_info, ensure_ascii=False)
         
         total_time = time.time() - start_time
         print(f"\n{'='*60}")
